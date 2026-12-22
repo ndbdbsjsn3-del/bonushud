@@ -23,15 +23,23 @@ public final class BonusParser {
     }
 
     /** @return np. "51%" albo null, gdy miecz nie ma bonusu */
-    public static String find(List<String> lines, String keyword) {
-        String key = normalize(keyword).replace(" ", "");
-        if (key.isEmpty()) return null;
-        for (String line : lines) {
-            String n = normalize(line);
-            if (!n.replace(" ", "").contains(key)) continue;
+    public static String find(List<String> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            String n = normalize(lines.get(i));
+            if (!isBonus(n)) continue;
             Matcher m = PERCENT.matcher(n);
             if (m.find()) return m.group(1) + "%";
+            // procent przeniesiony do następnej linijki
+            if (i + 1 < lines.size()) {
+                m = PERCENT.matcher(normalize(lines.get(i + 1)));
+                if (m.find()) return m.group(1) + "%";
+            }
         }
         return null;
+    }
+
+    private static boolean isBonus(String n) {
+        String k = n.replace(" ", "");
+        return k.contains("bonus") && k.contains("obra");
     }
 }

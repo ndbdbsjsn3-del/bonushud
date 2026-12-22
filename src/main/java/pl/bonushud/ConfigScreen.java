@@ -2,88 +2,243 @@ package pl.bonushud;
 
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.text.Text;
+import net.minecraft.util.Util;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
+import java.util.function.DoubleSupplier;
+import java.util.function.IntConsumer;
 
+/** Menu w stylu klienta: zakładki, suwaki, przełączniki, przeciąganie HUD-a. */
 public class ConfigScreen extends Screen {
-    private int index;
+    private static final int W = 320, H = 196, SIDE = 80, ROW = 18;
+    private static final String[] TABS = {"Wygląd", "Kolory", "Menu", "Inne"};
+    private static final int[] PRESETS = {0xFF5555, 0xFF9F1C, 0xFFE34D, 0x4DFF88, 0x4DD8FF, 0x6C7BFF, 0xC56CFF, 0xFF6CC4};
+    private static final int[] BACKGROUNDS = {0x101117, 0x000000, 0x0D1B2A, 0x1B0F2E, 0x2A0E14, 0x0F241A, 0x2B2B2B, 0x2A1B0A};
+    private static int tab;
+
+    private interface Row {}
+    private record Slider(String name, double min, double max, DoubleSupplier get, DoubleConsumer set) implements Row {}
+    private record Toggle(String name, BooleanSupplier get, Runnable flip) implements Row {}
+    private record Palette(int[] colors, IntConsumer pick) implements Row {}
+
+    private final long opened = Util.getMeasuringTimeMs();
+    private Slider dragged;
+    private boolean draggingHud;
+    private double grabX, grabY;
 
     public ConfigScreen() {
         super(Text.literal("Bonus HUD"));
     }
 
-    @Override
-    protected void init() {
-        index = 0;
+    private List<Row> rows() {
         Config c = BonusHud.config;
-        slider("Tekst czerwony", c.textR, 0, 255, v -> c.textR = (int) v);
-        slider("Tło czerwony", c.bgR, 0, 255, v -> c.bgR = (int) v);
-        slider("Tekst zielony", c.textG, 0, 255, v -> c.textG = (int) v);
-        slider("Tło zielony", c.bgG, 0, 255, v -> c.bgG = (int) v);
-        slider("Tekst niebieski", c.textB, 0, 255, v -> c.textB = (int) v);
-        slider("Tło niebieski", c.bgB, 0, 255, v -> c.bgB = (int) v);
-        slider("Krycie tła %", c.bgAlpha * 100, 0, 100, v -> c.bgAlpha = v / 100);
-        slider("Rozmiar %", c.scale * 100, 50, 300, v -> c.scale = v / 100);
-        slider("Pozycja X %", c.posX * 100, 0, 100, v -> c.posX = v / 100);
-        slider("Pozycja Y %", c.posY * 100, 0, 100, v -> c.posY = v / 100);
-        toggle("Czcionka uniform", () -> c.uniformFont, () -> c.uniformFont = !c.uniformFont);
-        toggle("Pogrubienie", () -> c.bold, () -> c.bold = !c.bold);
-        toggle("Cień", () -> c.shadow, () -> c.shadow = !c.shadow);
-        toggle("Mój miecz", () -> c.showOwn, () -> c.showOwn = !c.showOwn);
-        addDrawableChild(ButtonWidget.builder(Text.literal("Gotowe"), b -> close())
-                .dimensions(width / 2 - 75, rowY(index), 150, 20).build());
+        List<Row> r = new ArrayList<>();
+        if (tab == 0) {
+            r.add(new Slider("Rozmiar %", 50, 300, () -> c.scale * 100, v -> c.scale = v / 100));
+            r.add(new Slider("Krycie tła %", 0, 100, () -> c.bgAlpha * 100, v -> c.bgAlpha = v / 100));
+            r.add(new Slider("Pozycja X %", 0, 100, () -> c.posX * 100, v -> c.posX = v / 100));
+            r.add(new Slider("Pozycja Y %", 0, 100, () -> c.posY * 100, v -> c.posY = v / 100));
+            r.add(new Toggle("Poświata", () -> c.glow, () -> c.glow = !c.glow));
+            r.add(new Toggle("Cień tekstu", () -> c.shadow, () -> c.shadow = !c.shadow));
+        } else if (tab == 1) {
+            r.add(new Toggle("Tęcza", () -> c.rainbow, () -> c.rainbow = !c.rainbow));
+            r.add(new Palette(PRESETS, rgb -> {
+                c.textR = rgb >> 16;
+                c.textG = (rgb >> 8) & 255;
+                c.textB = rgb & 255;
+                c.rainbow = false;
+            }));
+            r.add(new Slider("Akcent R", 0, 255, () -> c.textR, v -> c.textR = (int) v));
+            r.add(new Slider("Akcent G", 0, 255, () -> c.textG, v -> c.textG = (int) v));
+            r.add(new Slider("Akcent B", 0, 255, () -> c.textB, v -> c.textB = (int) v));
+            r.add(new Slider("Tło R", 0, 255, () -> c.bgR, v -> c.bgR = (int) v));
+            r.add(new Slider("Tło G", 0, 255, () -> c.bgG, v -> c.bgG = (int) v));
+            r.add(new Slider("Tło B", 0, 255, () -> c.bgB, v -> c.bgB = (int) v));
+        } else if (tab == 2) {
+            r.add(new Toggle("Tęcza w menu", () -> c.guiRainbow, () -> c.guiRainbow = !c.guiRainbow));
+            r.add(new Palette(PRESETS, rgb -> {
+                c.guiR = rgb >> 16;
+                c.guiG = (rgb >> 8) & 255;
+                c.guiB = rgb & 255;
+                c.guiRainbow = false;
+            }));
+            r.add(new Slider("Kolor R", 0, 255, () -> c.guiR, v -> c.guiR = (int) v));
+            r.add(new Slider("Kolor G", 0, 255, () -> c.guiG, v -> c.guiG = (int) v));
+            r.add(new Slider("Kolor B", 0, 255, () -> c.guiB, v -> c.guiB = (int) v));
+            r.add(new Palette(BACKGROUNDS, rgb -> {
+                c.guiBgR = rgb >> 16;
+                c.guiBgG = (rgb >> 8) & 255;
+                c.guiBgB = rgb & 255;
+            }));
+            // tło tylko ciemne, żeby białe napisy były czytelne
+            r.add(new Slider("Tło R", 0, 90, () -> c.guiBgR, v -> c.guiBgR = (int) v));
+            r.add(new Slider("Tło G", 0, 90, () -> c.guiBgG, v -> c.guiBgG = (int) v));
+            r.add(new Slider("Tło B", 0, 90, () -> c.guiBgB, v -> c.guiBgB = (int) v));
+        } else {
+            r.add(new Toggle("Pokazuj mój miecz", () -> c.showOwn, () -> c.showOwn = !c.showOwn));
+            r.add(new Toggle("Czcionka Minecraft", () -> c.mcFont, () -> c.mcFont = !c.mcFont));
+        }
+        return r;
     }
 
-    private int columnX(int i) {
-        return width / 2 + (i % 2 == 0 ? -155 : 5);
+    private int left() {
+        return (width - W) / 2;
     }
 
-    private int rowY(int i) {
-        return height / 2 - 70 + (i / 2) * 22;
-    }
-
-    private void slider(String name, double start, double min, double max, DoubleConsumer setter) {
-        int i = index++;
-        addDrawableChild(new SliderWidget(columnX(i), rowY(i), 150, 20, Text.empty(), (start - min) / (max - min)) {
-            { updateMessage(); }
-
-            @Override
-            protected void updateMessage() {
-                setMessage(Text.literal(name + ": " + Math.round(min + value * (max - min))));
-            }
-
-            @Override
-            protected void applyValue() {
-                setter.accept(Math.round(min + value * (max - min)));
-            }
-        });
-    }
-
-    private void toggle(String name, BooleanSupplier state, Runnable flip) {
-        int i = index++;
-        addDrawableChild(ButtonWidget.builder(label(name, state), b -> {
-            flip.run();
-            b.setMessage(label(name, state));
-        }).dimensions(columnX(i), rowY(i), 150, 20).build());
-    }
-
-    private static Text label(String name, BooleanSupplier state) {
-        return Text.literal(name + ": " + (state.getAsBoolean() ? "TAK" : "NIE"));
+    private int top() {
+        double t = Math.min(1, (Util.getMeasuringTimeMs() - opened) / 220.0);
+        double ease = 1 - Math.pow(1 - t, 3);
+        return (height - H) / 2 + 12 + (int) ((1 - ease) * 30);
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0x60000000);
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        ctx.fillGradient(0, 0, width, height, 0x80050508, 0xC0050508);
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        BonusHud.draw(context, "Gracz: +51%");
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        super.render(ctx, mouseX, mouseY, delta);
+        int x = left(), y = top();
+        int accent = guiAccent();
+
+        for (int i = 5; i >= 1; i--) {
+            Hud.rounded(ctx, x - i, y - i, W + i * 2, H + i * 2, 8 + i, (0x10 << 24) | (accent & 0xFFFFFF));
+        }
+        Hud.rounded(ctx, x, y, W, H, 8, shade(0, 0xF2));
+        Hud.rounded(ctx, x + 4, y + 4, SIDE - 4, H - 8, 6, shade(8, 0xFF));
+        label(ctx, "BONUS HUD", x + 12, y + 12, accent);
+
+        for (int i = 0; i < TABS.length; i++) {
+            int ty = y + 34 + i * 22;
+            boolean hover = inside(mouseX, mouseY, x + 8, ty, SIDE - 12, 18);
+            if (i == tab) {
+                Hud.rounded(ctx, x + 8, ty, SIDE - 12, 18, 5, shade(22, 0xFF));
+                ctx.fill(x + 8, ty + 4, x + 10, ty + 14, accent);
+            }
+            label(ctx, TABS[i], x + 16, ty + 5, i == tab || hover ? 0xFFFFFFFF : 0xFF8A8F9C);
+        }
+        label(ctx, "ESC = zapisz", x + 12, y + H - 18, 0xFF5C606E);
+
+        int rx = x + SIDE + 10, rw = W - SIDE - 20, ry = y + 10;
+        label(ctx, TABS[tab], rx, ry, 0xFFFFFFFF);
+        ry += 18;
+        for (Row row : rows()) {
+            if (row instanceof Slider s) {
+                label(ctx, s.name(), rx, ry + 4, 0xFFC7CAD4);
+                double f = (s.get().getAsDouble() - s.min()) / (s.max() - s.min());
+                int bx = rx + 80, bw = rw - 110, fill = (int) (bw * Math.max(0, Math.min(1, f)));
+                Hud.rounded(ctx, bx, ry + 6, bw, 4, 2, shade(28, 0xFF));
+                ctx.fill(bx, ry + 6, bx + fill, ry + 10, accent);
+                Hud.rounded(ctx, bx + fill - 4, ry + 4, 8, 8, 4, 0xFFFFFFFF);
+                label(ctx, String.valueOf(Math.round(s.get().getAsDouble())), bx + bw + 9, ry + 4, 0xFF8A8F9C);
+            } else if (row instanceof Toggle t) {
+                label(ctx, t.name(), rx, ry + 4, 0xFFC7CAD4);
+                boolean on = t.get().getAsBoolean();
+                int sx = rx + rw - 26;
+                Hud.rounded(ctx, sx, ry + 2, 24, 12, 6, on ? accent : shade(28, 0xFF));
+                Hud.rounded(ctx, sx + (on ? 14 : 2), ry + 4, 8, 8, 4, 0xFFFFFFFF);
+            } else if (row instanceof Palette p) {
+                for (int i = 0; i < p.colors().length; i++) {
+                    Hud.rounded(ctx, rx + i * 20 - 1, ry + 1, 16, 14, 5, 0x60FFFFFF);
+                    Hud.rounded(ctx, rx + i * 20, ry + 2, 14, 12, 4, 0xFF000000 | p.colors()[i]);
+                }
+            }
+            ry += ROW;
+        }
+
+        Hud.draw(ctx, "Gracz", "51%", client.player);
+        String hint = "Przeciągnij HUD myszką";
+        label(ctx, hint, (width - textRenderer.getWidth(Hud.text(hint))) / 2, height - 14, 0xFF8A8F9C);
+    }
+
+    private static int guiAccent() {
+        Config c = BonusHud.config;
+        if (!c.guiRainbow) return 0xFF000000 | (c.guiR << 16) | (c.guiG << 8) | c.guiB;
+        float hue = (Util.getMeasuringTimeMs() % 4000) / 4000f;
+        return java.awt.Color.HSBtoRGB(hue, 0.65f, 1f);
+    }
+
+    /** Kolor tła menu, rozjaśniony o podaną wartość. */
+    private static int shade(int lighten, int alpha) {
+        Config c = BonusHud.config;
+        return (alpha << 24) | (Math.min(255, c.guiBgR + lighten) << 16)
+                | (Math.min(255, c.guiBgG + lighten) << 8) | Math.min(255, c.guiBgB + lighten);
+    }
+
+    private void label(DrawContext ctx, String s, int x, int y, int color) {
+        ctx.drawText(textRenderer, Hud.text(s), x, y, color, false);
+    }
+
+    private static boolean inside(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        if (button != 0) return super.mouseClicked(mx, my, button);
+        if (inside(mx, my, Hud.boxX, Hud.boxY, Hud.boxW, Hud.boxH)) {
+            draggingHud = true;
+            grabX = mx - Hud.boxX;
+            grabY = my - Hud.boxY;
+            return true;
+        }
+        int x = left(), y = top();
+        for (int i = 0; i < TABS.length; i++) {
+            if (inside(mx, my, x + 8, y + 34 + i * 22, SIDE - 12, 18)) {
+                tab = i;
+                return true;
+            }
+        }
+        int rx = x + SIDE + 10, rw = W - SIDE - 20, ry = y + 28;
+        for (Row row : rows()) {
+            if (inside(mx, my, rx, ry, rw, ROW)) {
+                if (row instanceof Slider s) {
+                    dragged = s;
+                    slide(mx);
+                } else if (row instanceof Toggle t) {
+                    t.flip().run();
+                } else if (row instanceof Palette p) {
+                    int i = (int) (mx - rx) / 20;
+                    if (i < p.colors().length) p.pick().accept(p.colors()[i]);
+                }
+                return true;
+            }
+            ry += ROW;
+        }
+        return super.mouseClicked(mx, my, button);
+    }
+
+    private void slide(double mx) {
+        int bx = left() + SIDE + 90, bw = W - SIDE - 130;
+        double f = Math.max(0, Math.min(1, (mx - bx) / bw));
+        dragged.set().accept(Math.round(dragged.min() + f * (dragged.max() - dragged.min())));
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (dragged != null) {
+            slide(mx);
+            return true;
+        }
+        if (draggingHud) {
+            Config c = BonusHud.config;
+            c.posX = Math.max(0, Math.min(1, (mx - grabX) / Math.max(1, width - Hud.boxW)));
+            c.posY = Math.max(0, Math.min(1, (my - grabY) / Math.max(1, height - Hud.boxH)));
+            return true;
+        }
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        dragged = null;
+        draggingHud = false;
+        return super.mouseReleased(mx, my, button);
     }
 
     @Override

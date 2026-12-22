@@ -8,15 +8,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class Config {
-    public String keyword = "bonusowe obrażenia";
     public int textR = 255, textG = 85, textB = 85;
     public int bgR = 0, bgG = 0, bgB = 0;
-    public double bgAlpha = 0.5;
+    public double bgAlpha = 0.75;
     public double scale = 1.0;
     public double posX = 0.5, posY = 0.1;
-    public boolean uniformFont = false;
-    public boolean bold = false;
+    public boolean mcFont = false;
+    public boolean rainbow = true;
     public boolean shadow = true;
+    public boolean glow = true;
+    public int guiR = 108, guiG = 123, guiB = 255;
+    public int guiBgR = 16, guiBgG = 17, guiBgB = 23;
+    public boolean guiRainbow = false;
     public boolean showOwn = true;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
