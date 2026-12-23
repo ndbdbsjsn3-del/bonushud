@@ -1,7 +1,7 @@
 package pl.bonushud.mixin;
 
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextVisitFactory;
+import net.minecraft.text.TextVisitFactory;
 import net.minecraft.text.CharacterVisitor;
 import net.minecraft.text.Style;
 import org.spongepowered.asm.mixin.Mixin;
