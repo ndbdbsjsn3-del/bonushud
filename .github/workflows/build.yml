@@ -5,6 +5,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Uloz pliki
+        shell: bash
+        run: |
+          J=src/main/java/pl/bonushud
+          R=src/main/resources
+          A=$R/assets/bonushud
+          mkdir -p $J/mixin $A/lang $A/font
+          move() { if [ -f "$1" ]; then mv -f "$1" "$2/"; fi; }
+          move NameProtectMixin.java $J/mixin
+          for f in *.java; do move "$f" $J; done
+          move fabric.mod.json $R
+          move bonushud.mixins.json $R
+          move ui.json $A/font
+          move ui.ttf $A/font
+          move en_us.json $A/lang
+          move pl_pl.json $A/lang
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
