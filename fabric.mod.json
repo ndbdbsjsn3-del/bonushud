@@ -3,7 +3,7 @@
   "id": "bonushud",
   "version": "1.0.0",
   "name": "ByBubson",
-  "description": "Pokazuje procent bonusowych obrazen z opisu miecza.",
+  "description": "Przydatne HUD-y i narzedzia: procenty, eventowki, info HUD i wiecej.",
   "environment": "client",
   "entrypoints": {
     "client": [

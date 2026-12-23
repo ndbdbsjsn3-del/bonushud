@@ -22,10 +22,12 @@ import java.util.function.IntConsumer;
 /** Menu w stylu klienta: zakładki, suwaki, przełączniki, przeciąganie HUD-a. */
 public class ConfigScreen extends Screen {
     private static final int W = 320, H = 214, SIDE = 80, ROW = 18;
-    private static final String[] TABS = {"Wygląd", "Kolory", "Menu", "Inne", "Antykostka", "NameProtect", "Eventówki"};
+    private static final String[] TABS = {"Procenty", "Menu", "Antykostka", "NameProtect", "Eventówki", "HUD"};
     private static final int[] PRESETS = {0xFF5555, 0xFF9F1C, 0xFFE34D, 0x4DFF88, 0x4DD8FF, 0x6C7BFF, 0xC56CFF, 0xFF6CC4};
     private static final int[] BACKGROUNDS = {0x101117, 0x000000, 0x0D1B2A, 0x1B0F2E, 0x2A0E14, 0x0F241A, 0x2B2B2B, 0x2A1B0A};
     private static int tab;
+    private static final int VISIBLE = 10;
+    private int scroll;
 
     private interface Row {}
     private record Button(String name, Runnable click) implements Row {}
@@ -39,6 +41,7 @@ public class ConfigScreen extends Screen {
     private final long opened = Util.getMeasuringTimeMs();
     private Slider dragged;
     private boolean draggingHud;
+    private boolean draggingInfo;
     private double grabX, grabY;
 
     public ConfigScreen() {
@@ -49,13 +52,15 @@ public class ConfigScreen extends Screen {
         Config c = BonusHud.config;
         List<Row> r = new ArrayList<>();
         if (tab == 0) {
+            r.add(new Toggle("Włączone", () -> c.percentHud, () -> c.percentHud = !c.percentHud));
+            r.add(new Toggle("Pokazuj mój miecz", () -> c.showOwn, () -> c.showOwn = !c.showOwn));
+            r.add(new Toggle("Czcionka Minecraft", () -> c.mcFont, () -> c.mcFont = !c.mcFont));
             r.add(new Slider("Rozmiar %", 50, 300, () -> c.scale * 100, v -> c.scale = v / 100));
             r.add(new Slider("Krycie tła %", 0, 100, () -> c.bgAlpha * 100, v -> c.bgAlpha = v / 100));
             r.add(new Slider("Pozycja X %", 0, 100, () -> c.posX * 100, v -> c.posX = v / 100));
             r.add(new Slider("Pozycja Y %", 0, 100, () -> c.posY * 100, v -> c.posY = v / 100));
             r.add(new Toggle("Poświata", () -> c.glow, () -> c.glow = !c.glow));
             r.add(new Toggle("Cień tekstu", () -> c.shadow, () -> c.shadow = !c.shadow));
-        } else if (tab == 1) {
             r.add(new Toggle("Tęcza", () -> c.rainbow, () -> c.rainbow = !c.rainbow));
             r.add(new Palette(PRESETS, rgb -> {
                 c.textR = rgb >> 16;
@@ -69,7 +74,7 @@ public class ConfigScreen extends Screen {
             r.add(new Slider("Tło R", 0, 255, () -> c.bgR, v -> c.bgR = (int) v));
             r.add(new Slider("Tło G", 0, 255, () -> c.bgG, v -> c.bgG = (int) v));
             r.add(new Slider("Tło B", 0, 255, () -> c.bgB, v -> c.bgB = (int) v));
-        } else if (tab == 2) {
+        } else if (tab == 1) {
             r.add(new Button("Rozmiar menu: " + c.guiScale + "%",
                     () -> c.guiScale = c.guiScale >= 160 ? 60 : c.guiScale + 20));
             r.add(new Toggle("Tęcza w menu", () -> c.guiRainbow, () -> c.guiRainbow = !c.guiRainbow));
@@ -91,24 +96,41 @@ public class ConfigScreen extends Screen {
             r.add(new Slider("Tło R", 0, 90, () -> c.guiBgR, v -> c.guiBgR = (int) v));
             r.add(new Slider("Tło G", 0, 90, () -> c.guiBgG, v -> c.guiBgG = (int) v));
             r.add(new Slider("Tło B", 0, 90, () -> c.guiBgB, v -> c.guiBgB = (int) v));
-        } else if (tab == 3) {
-            r.add(new Toggle("Pokazuj mój miecz", () -> c.showOwn, () -> c.showOwn = !c.showOwn));
-            r.add(new Toggle("Czcionka Minecraft", () -> c.mcFont, () -> c.mcFont = !c.mcFont));
-        } else if (tab == 4) {
+        } else if (tab == 2) {
             r.add(new Button("Zapisz obecny układ", () -> AntiCube.save(client)));
             r.add(new Hotbar());
             String key = waitingForKey ? "wciśnij klawisz..."
                     : BonusHud.antiKey.isUnbound() ? "brak" : BonusHud.antiKey.getBoundKeyLocalizedText().getString();
             r.add(new Button("Klawisz: " + key, () -> waitingForKey = true));
             r.add(new Button("Wyczyść układ", () -> c.hotbar = new String[9]));
-        } else if (tab == 5) {
+        } else if (tab == 3) {
             r.add(new Toggle("Ukrywaj mój nick", () -> c.nameProtect, () -> c.nameProtect = !c.nameProtect));
             r.add(new Button("Nowy nick: " + c.fakeName + (typingName ? "_" : ""), () -> typingName = true));
-        } else {
+        } else if (tab == 4) {
             r.add(new Toggle("Włączone", () -> c.showEvents, () -> c.showEvents = !c.showEvents));
             r.add(new Slider("Rozmiar %", 50, 300, () -> c.eventScale, v -> c.eventScale = (int) v));
+        } else {
+            r.add(new Toggle("Zbroja i dura", () -> c.infoArmor, () -> c.infoArmor = !c.infoArmor));
+            r.add(new Toggle("Miecz i dura", () -> c.infoSword, () -> c.infoSword = !c.infoSword));
+            r.add(new Toggle("Koordynaty", () -> c.infoCoords, () -> c.infoCoords = !c.infoCoords));
+            r.add(new Toggle("IP serwera", () -> c.infoIp, () -> c.infoIp = !c.infoIp));
+            r.add(new Toggle("FPS", () -> c.infoFps, () -> c.infoFps = !c.infoFps));
+            r.add(new Toggle("Ping", () -> c.infoPing, () -> c.infoPing = !c.infoPing));
+            r.add(new Slider("Rozmiar %", 50, 250, () -> c.infoScale, v -> c.infoScale = (int) v));
         }
         return r;
+    }
+
+    private List<Row> visible() {
+        List<Row> all = rows();
+        scroll = Math.max(0, Math.min(scroll, all.size() - VISIBLE));
+        return all.subList(scroll, Math.min(all.size(), scroll + VISIBLE));
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+        scroll -= (int) Math.signum(vertical);
+        return true;
     }
 
     private int left() {
@@ -148,7 +170,7 @@ public class ConfigScreen extends Screen {
         label(ctx, "ByBubson", x + 12, y + 12, accent);
 
         for (int i = 0; i < TABS.length; i++) {
-            int ty = y + 34 + i * 22;
+            int ty = y + 34 + i * 20;
             boolean hover = inside(mouseX, mouseY, x + 8, ty, SIDE - 12, 18);
             if (i == tab) {
                 Hud.rounded(ctx, x + 8, ty, SIDE - 12, 18, 5, shade(22, 0xFF));
@@ -161,7 +183,7 @@ public class ConfigScreen extends Screen {
         int rx = x + SIDE + 10, rw = W - SIDE - 20, ry = y + 10;
         label(ctx, TABS[tab], rx, ry, 0xFFFFFFFF);
         ry += 18;
-        for (Row row : rows()) {
+        for (Row row : visible()) {
             if (row instanceof Slider s) {
                 label(ctx, s.name(), rx, ry + 4, 0xFFC7CAD4);
                 double f = (s.get().getAsDouble() - s.min()) / (s.max() - s.min());
@@ -191,12 +213,23 @@ public class ConfigScreen extends Screen {
             ry += ROW;
         }
 
+        int total = rows().size();
+        if (total > VISIBLE) {
+            int track = VISIBLE * ROW;
+            int thumb = track * VISIBLE / total;
+            int at = y + 28 + (track - thumb) * scroll / (total - VISIBLE);
+            ctx.fill(x + W - 6, y + 28, x + W - 4, y + 28 + track, shade(28, 0xFF));
+            ctx.fill(x + W - 6, at, x + W - 4, at + thumb, accent);
+        }
         ctx.getMatrices().pop();
 
-        Hud.draw(ctx, "Gracz", "51%", "132", client.player);
-        if (tab == 6 && BonusHud.config.showEvents) {
+        Hud.boxW = 0;
+        Hud.boxH = 0;
+        if (BonusHud.config.percentHud) Hud.draw(ctx, "Gracz", "51%", "132", client.player);
+        if (tab == 4 && BonusHud.config.showEvents) {
             EventItems.draw(ctx, List.of(new ItemStack(Items.NETHERITE_SWORD), new ItemStack(Items.TOTEM_OF_UNDYING)));
         }
+        InfoHud.draw(ctx);
         String hint = "Przeciągnij HUD myszką";
         label(ctx, hint, (width - textRenderer.getWidth(Hud.text(hint))) / 2, height - 14, 0xFF8A8F9C);
     }
@@ -290,6 +323,12 @@ public class ConfigScreen extends Screen {
             return true;
         }
         if (button != 0) return super.mouseClicked(mx, my, button);
+        if (inside(mx, my, InfoHud.boxX, InfoHud.boxY, InfoHud.boxW, InfoHud.boxH)) {
+            draggingInfo = true;
+            grabX = mx - InfoHud.boxX;
+            grabY = my - InfoHud.boxY;
+            return true;
+        }
         if (inside(mx, my, Hud.boxX, Hud.boxY, Hud.boxW, Hud.boxH)) {
             draggingHud = true;
             grabX = mx - Hud.boxX;
@@ -301,13 +340,14 @@ public class ConfigScreen extends Screen {
         my = unscaleY(rawY);
         int x = left(), y = top();
         for (int i = 0; i < TABS.length; i++) {
-            if (inside(mx, my, x + 8, y + 34 + i * 22, SIDE - 12, 18)) {
+            if (inside(mx, my, x + 8, y + 34 + i * 20, SIDE - 12, 18)) {
                 tab = i;
+                scroll = 0;
                 return true;
             }
         }
         int rx = x + SIDE + 10, rw = W - SIDE - 20, ry = y + 28;
-        for (Row row : rows()) {
+        for (Row row : visible()) {
             if (inside(mx, my, rx, ry, rw, ROW)) {
                 if (row instanceof Slider s) {
                     dragged = s;
@@ -339,6 +379,12 @@ public class ConfigScreen extends Screen {
             slide(unscaleX(mx));
             return true;
         }
+        if (draggingInfo) {
+            Config c = BonusHud.config;
+            c.infoX = Math.max(0, Math.min(1, (mx - grabX) / Math.max(1, width - InfoHud.boxW)));
+            c.infoY = Math.max(0, Math.min(1, (my - grabY) / Math.max(1, height - InfoHud.boxH)));
+            return true;
+        }
         if (draggingHud) {
             Config c = BonusHud.config;
             c.posX = Math.max(0, Math.min(1, (mx - grabX) / Math.max(1, width - Hud.boxW)));
@@ -352,6 +398,7 @@ public class ConfigScreen extends Screen {
     public boolean mouseReleased(double mx, double my, int button) {
         dragged = null;
         draggingHud = false;
+        draggingInfo = false;
         return super.mouseReleased(mx, my, button);
     }
 

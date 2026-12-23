@@ -36,7 +36,8 @@ public final class Hud {
         int percentColor = bonus == null ? 0xFF8A8F9C : top ? 0xFFD9A300 : value >= 30 ? 0xFFFFFF00 : 0xFFFFFFFF;
         Text percent = text(bonus == null ? "brak" : "+" + bonus);
         if (top) percent = percent.copy().formatted(Formatting.BOLD);
-        Text label = text(kills == null ? "BONUS DMG" : "ZABÓJSTWA: " + kills);
+        Text label = text(kills == null ? "BONUS DMG"
+                : Long.parseLong(kills) >= 250 ? "ZABÓJSTWA: FULL" : "ZABÓJSTWA: " + kills);
         int nameWidth = Math.max(client.textRenderer.getWidth(title), client.textRenderer.getWidth(label));
         int width = Math.max(130, 34 + nameWidth + 12 + client.textRenderer.getWidth(percent) + 8);
 

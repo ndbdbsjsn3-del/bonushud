@@ -51,18 +51,20 @@ public class BonusHud implements ClientModInitializer {
         if (client.player == null || client.world == null || client.options.hudHidden) return;
         if (client.currentScreen instanceof ConfigScreen) return;
 
+        InfoHud.draw(context);
+
         PlayerEntity target = lookedAtPlayer(client);
         if (target != null) {
             if (config.showEvents) EventItems.draw(context, target);
             ItemStack stack = target.getMainHandStack();
             // patrzymy na gracza: pokazujemy tylko JEGO miecz, nigdy własny
-            if (stack.isIn(ItemTags.SWORDS)) {
+            if (config.percentHud && stack.isIn(ItemTags.SWORDS)) {
                 List<String> lines = linesOf(client, stack);
                 Hud.draw(context, target.getName().getString(),
                         BonusParser.find(lines), BonusParser.kills(lines),
                         (AbstractClientPlayerEntity) target);
             }
-        } else if (config.showOwn) {
+        } else if (config.percentHud && config.showOwn) {
             List<String> lines = linesOf(client, client.player.getMainHandStack());
             String bonus = BonusParser.find(lines);
             if (bonus != null) {

@@ -21,8 +21,13 @@ public class Config {
     public int guiBgR = 16, guiBgG = 17, guiBgB = 23;
     public boolean guiRainbow = false;
     public int guiScale = 100;
+    public boolean percentHud = true;
     public boolean showEvents = true;
     public int eventScale = 100;
+    public boolean infoArmor = true, infoSword = true, infoCoords = true;
+    public boolean infoIp = true, infoFps = true, infoPing = true;
+    public int infoScale = 100;
+    public double infoX = 0.01, infoY = 0.3;
     public boolean nameProtect = false;
     public String fakeName = "ByBubson";
     public String[] hotbar = new String[9];
