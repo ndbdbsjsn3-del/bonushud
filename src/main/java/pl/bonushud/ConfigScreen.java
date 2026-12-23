@@ -20,7 +20,7 @@ import java.util.function.IntConsumer;
 
 /** Menu w stylu klienta: zakładki, suwaki, przełączniki, przeciąganie HUD-a. */
 public class ConfigScreen extends Screen {
-    private static final int W = 320, H = 196, SIDE = 80, ROW = 18;
+    private static final int W = 320, H = 214, SIDE = 80, ROW = 18;
     private static final String[] TABS = {"Wygląd", "Kolory", "Menu", "Inne", "Antykostka"};
     private static final int[] PRESETS = {0xFF5555, 0xFF9F1C, 0xFFE34D, 0x4DFF88, 0x4DD8FF, 0x6C7BFF, 0xC56CFF, 0xFF6CC4};
     private static final int[] BACKGROUNDS = {0x101117, 0x000000, 0x0D1B2A, 0x1B0F2E, 0x2A0E14, 0x0F241A, 0x2B2B2B, 0x2A1B0A};
@@ -68,6 +68,8 @@ public class ConfigScreen extends Screen {
             r.add(new Slider("Tło G", 0, 255, () -> c.bgG, v -> c.bgG = (int) v));
             r.add(new Slider("Tło B", 0, 255, () -> c.bgB, v -> c.bgB = (int) v));
         } else if (tab == 2) {
+            r.add(new Button("Rozmiar menu: " + c.guiScale + "%",
+                    () -> c.guiScale = c.guiScale >= 160 ? 60 : c.guiScale + 20));
             r.add(new Toggle("Tęcza w menu", () -> c.guiRainbow, () -> c.guiRainbow = !c.guiRainbow));
             r.add(new Palette(PRESETS, rgb -> {
                 c.guiR = rgb >> 16;
@@ -108,7 +110,7 @@ public class ConfigScreen extends Screen {
     private int top() {
         double t = Math.min(1, (Util.getMeasuringTimeMs() - opened) / 220.0);
         double ease = 1 - Math.pow(1 - t, 3);
-        return (height - H) / 2 + 12 + (int) ((1 - ease) * 30);
+        return (height - H) / 2 + (int) ((1 - ease) * 30);
     }
 
     @Override
@@ -119,6 +121,14 @@ public class ConfigScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
+        float k = menuScale();
+        int rawMouseX = mouseX, rawMouseY = mouseY;
+        mouseX = (int) unscaleX(rawMouseX);
+        mouseY = (int) unscaleY(rawMouseY);
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate(width / 2f, height / 2f, 0);
+        ctx.getMatrices().scale(k, k, 1);
+        ctx.getMatrices().translate(-width / 2f, -height / 2f, 0);
         int x = left(), y = top();
         int accent = guiAccent();
 
@@ -173,7 +183,9 @@ public class ConfigScreen extends Screen {
             ry += ROW;
         }
 
-        Hud.draw(ctx, "Gracz", "51%", client.player);
+        ctx.getMatrices().pop();
+
+        Hud.draw(ctx, "Gracz", "51%", "132", client.player);
         String hint = "Przeciągnij HUD myszką";
         label(ctx, hint, (width - textRenderer.getWidth(Hud.text(hint))) / 2, height - 14, 0xFF8A8F9C);
     }
@@ -219,6 +231,20 @@ public class ConfigScreen extends Screen {
                 | (Math.min(255, c.guiBgG + lighten) << 8) | Math.min(255, c.guiBgB + lighten);
     }
 
+    /** Skala menu, ograniczona tak, żeby panel mieścił się na ekranie. */
+    private float menuScale() {
+        float wanted = BonusHud.config.guiScale / 100f;
+        return Math.min(wanted, Math.min((width - 12f) / W, (height - 12f) / H));
+    }
+
+    private double unscaleX(double mx) {
+        return width / 2.0 + (mx - width / 2.0) / menuScale();
+    }
+
+    private double unscaleY(double my) {
+        return height / 2.0 + (my - height / 2.0) / menuScale();
+    }
+
     private void label(DrawContext ctx, String s, int x, int y, int color) {
         ctx.drawText(textRenderer, Hud.text(s), x, y, color, false);
     }
@@ -240,6 +266,9 @@ public class ConfigScreen extends Screen {
             grabY = my - Hud.boxY;
             return true;
         }
+        double rawX = mx, rawY = my;
+        mx = unscaleX(rawX);
+        my = unscaleY(rawY);
         int x = left(), y = top();
         for (int i = 0; i < TABS.length; i++) {
             if (inside(mx, my, x + 8, y + 34 + i * 22, SIDE - 12, 18)) {
@@ -265,7 +294,7 @@ public class ConfigScreen extends Screen {
             }
             ry += ROW;
         }
-        return super.mouseClicked(mx, my, button);
+        return super.mouseClicked(rawX, rawY, button);
     }
 
     private void slide(double mx) {
@@ -277,7 +306,7 @@ public class ConfigScreen extends Screen {
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
         if (dragged != null) {
-            slide(mx);
+            slide(unscaleX(mx));
             return true;
         }
         if (draggingHud) {

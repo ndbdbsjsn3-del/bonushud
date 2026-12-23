@@ -10,6 +10,8 @@ public final class BonusParser {
     private static final String PLAIN = "abcdeffghijklmnopqrstuvwyz";
     private static final Pattern PERCENT = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*%");
 
+    private static final Pattern KILLS = Pattern.compile("zabojstw\\s*:\\s*(\\d+)");
+
     static String normalize(String s) {
         s = s.replaceAll("§.", "");
         StringBuilder out = new StringBuilder();
@@ -34,6 +36,15 @@ public final class BonusParser {
                 m = PERCENT.matcher(normalize(lines.get(i + 1)));
                 if (m.find()) return m.group(1) + "%";
             }
+        }
+        return null;
+    }
+
+    /** @return liczba zabójstw z opisu (np. Excalibur) albo null */
+    public static String kills(List<String> lines) {
+        for (String line : lines) {
+            Matcher m = KILLS.matcher(normalize(line));
+            if (m.find()) return m.group(1);
         }
         return null;
     }

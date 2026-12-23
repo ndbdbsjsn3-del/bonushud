@@ -52,12 +52,17 @@ public class BonusHud implements ClientModInitializer {
             ItemStack stack = target.getMainHandStack();
             // patrzymy na gracza: pokazujemy tylko JEGO miecz, nigdy własny
             if (stack.isIn(ItemTags.SWORDS)) {
-                Hud.draw(context, target.getName().getString(), bonusOf(client, stack),
+                List<String> lines = linesOf(client, stack);
+                Hud.draw(context, target.getName().getString(),
+                        BonusParser.find(lines), BonusParser.kills(lines),
                         (AbstractClientPlayerEntity) target);
             }
         } else if (config.showOwn) {
-            String bonus = bonusOf(client, client.player.getMainHandStack());
-            if (bonus != null) Hud.draw(context, "Twój miecz", bonus, client.player);
+            List<String> lines = linesOf(client, client.player.getMainHandStack());
+            String bonus = BonusParser.find(lines);
+            if (bonus != null) {
+                Hud.draw(context, "Twój miecz", bonus, BonusParser.kills(lines), client.player);
+            }
         }
     }
 
@@ -80,11 +85,10 @@ public class BonusHud implements ClientModInitializer {
         return best;
     }
 
-    private static String bonusOf(MinecraftClient client, ItemStack stack) {
-        if (stack.isEmpty()) return null;
-        List<String> lines = stack
+    private static List<String> linesOf(MinecraftClient client, ItemStack stack) {
+        if (stack.isEmpty()) return List.of();
+        return stack
                 .getTooltip(Item.TooltipContext.create(client.world), client.player, TooltipType.BASIC)
                 .stream().map(Text::getString).toList();
-        return BonusParser.find(lines);
     }
 }

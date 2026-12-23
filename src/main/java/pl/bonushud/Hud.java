@@ -18,7 +18,8 @@ public final class Hud {
     /** Ostatnie położenie na ekranie, do przeciągania w menu. */
     static int boxX, boxY, boxW, boxH;
 
-    public static void draw(DrawContext ctx, String name, String bonus, AbstractClientPlayerEntity player) {
+    public static void draw(DrawContext ctx, String name, String bonus, String kills,
+            AbstractClientPlayerEntity player) {
         MinecraftClient client = MinecraftClient.getInstance();
         Config c = BonusHud.config;
 
@@ -30,7 +31,7 @@ public final class Hud {
 
         Text title = text(name);
         Text percent = text(bonus == null ? "brak" : "+" + bonus);
-        Text label = text("BONUS DMG");
+        Text label = text(kills == null ? "BONUS DMG" : "ZABÓJSTWA: " + kills);
         int nameWidth = Math.max(client.textRenderer.getWidth(title), client.textRenderer.getWidth(label));
         int width = Math.max(130, 34 + nameWidth + 12 + client.textRenderer.getWidth(percent) + 8);
 
