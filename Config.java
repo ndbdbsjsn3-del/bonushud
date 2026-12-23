@@ -27,6 +27,9 @@ public class Config {
     public boolean infoArmor = true, infoSword = true, infoCoords = true;
     public boolean infoIp = true, infoFps = true, infoPing = true;
     public int infoScale = 100;
+    public boolean infoBg = false, duraPercent = false, itemsVertical = false;
+    public int itemsScale = 100, menuAnim = 0;
+    public double itemsX = 0.5, itemsY = 0.8;
     public double infoX = 0.01, infoY = 0.3;
     public boolean nameProtect = false;
     public String fakeName = "ByBubson";

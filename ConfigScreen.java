@@ -21,10 +21,11 @@ import java.util.function.IntConsumer;
 
 /** Menu w stylu klienta: zakładki, suwaki, przełączniki, przeciąganie HUD-a. */
 public class ConfigScreen extends Screen {
-    private static final int W = 320, H = 214, SIDE = 80, ROW = 18;
+    private static final int W = 350, H = 214, SIDE = 100, ROW = 18;
     private static final String[] TABS = {"Procenty", "Menu", "Antykostka", "NameProtect", "Eventówki", "HUD"};
     private static final int[] PRESETS = {0xFF5555, 0xFF9F1C, 0xFFE34D, 0x4DFF88, 0x4DD8FF, 0x6C7BFF, 0xC56CFF, 0xFF6CC4};
     private static final int[] BACKGROUNDS = {0x101117, 0x000000, 0x0D1B2A, 0x1B0F2E, 0x2A0E14, 0x0F241A, 0x2B2B2B, 0x2A1B0A};
+    private static final String[] ANIMS = {"Z dołu", "Z góry", "Z lewej", "Powiększenie", "Odbicie", "Brak"};
     private static int tab;
     private static final int VISIBLE = 10;
     private int scroll;
@@ -38,10 +39,11 @@ public class ConfigScreen extends Screen {
     private record Toggle(String name, BooleanSupplier get, Runnable flip) implements Row {}
     private record Palette(int[] colors, IntConsumer pick) implements Row {}
 
-    private final long opened = Util.getMeasuringTimeMs();
+    private long opened = Util.getMeasuringTimeMs();
     private Slider dragged;
     private boolean draggingHud;
     private boolean draggingInfo;
+    private boolean draggingItems;
     private double grabX, grabY;
 
     public ConfigScreen() {
@@ -77,6 +79,10 @@ public class ConfigScreen extends Screen {
         } else if (tab == 1) {
             r.add(new Button("Rozmiar menu: " + c.guiScale + "%",
                     () -> c.guiScale = c.guiScale >= 160 ? 60 : c.guiScale + 20));
+            r.add(new Button("Animacja: " + ANIMS[Math.floorMod(c.menuAnim, ANIMS.length)], () -> {
+                c.menuAnim = Math.floorMod(c.menuAnim + 1, ANIMS.length);
+                opened = Util.getMeasuringTimeMs();
+            }));
             r.add(new Toggle("Tęcza w menu", () -> c.guiRainbow, () -> c.guiRainbow = !c.guiRainbow));
             r.add(new Palette(PRESETS, rgb -> {
                 c.guiR = rgb >> 16;
@@ -116,7 +122,11 @@ public class ConfigScreen extends Screen {
             r.add(new Toggle("IP serwera", () -> c.infoIp, () -> c.infoIp = !c.infoIp));
             r.add(new Toggle("FPS", () -> c.infoFps, () -> c.infoFps = !c.infoFps));
             r.add(new Toggle("Ping", () -> c.infoPing, () -> c.infoPing = !c.infoPing));
-            r.add(new Slider("Rozmiar %", 50, 250, () -> c.infoScale, v -> c.infoScale = (int) v));
+            r.add(new Toggle("Tło paneli", () -> c.infoBg, () -> c.infoBg = !c.infoBg));
+            r.add(new Toggle("Dura w procentach", () -> c.duraPercent, () -> c.duraPercent = !c.duraPercent));
+            r.add(new Toggle("Itemy pionowo", () -> c.itemsVertical, () -> c.itemsVertical = !c.itemsVertical));
+            r.add(new Slider("Tekst %", 50, 250, () -> c.infoScale, v -> c.infoScale = (int) v));
+            r.add(new Slider("Itemy %", 50, 250, () -> c.itemsScale, v -> c.itemsScale = (int) v));
         }
         return r;
     }
@@ -138,9 +148,7 @@ public class ConfigScreen extends Screen {
     }
 
     private int top() {
-        double t = Math.min(1, (Util.getMeasuringTimeMs() - opened) / 220.0);
-        double ease = 1 - Math.pow(1 - t, 3);
-        return (height - H) / 2 + (int) ((1 - ease) * 30);
+        return (height - H) / 2;
     }
 
     @Override
@@ -156,8 +164,22 @@ public class ConfigScreen extends Screen {
         mouseX = (int) unscaleX(rawMouseX);
         mouseY = (int) unscaleY(rawMouseY);
         ctx.getMatrices().push();
-        ctx.getMatrices().translate(width / 2f, height / 2f, 0);
-        ctx.getMatrices().scale(k, k, 1);
+        float anim = Math.min(1f, (Util.getMeasuringTimeMs() - opened) / 280f);
+        float ease = 1 - (1 - anim) * (1 - anim) * (1 - anim);
+        float dx = 0, dy = 0, zoom = 1;
+        switch (BonusHud.config.menuAnim) {
+            case 0 -> dy = (1 - ease) * height * 0.6f;
+            case 1 -> dy = -(1 - ease) * height * 0.6f;
+            case 2 -> dx = -(1 - ease) * width * 0.6f;
+            case 3 -> zoom = 0.3f + 0.7f * ease;
+            case 4 -> {
+                float u = anim - 1;
+                zoom = 0.5f + 0.5f * (1 + 2.70158f * u * u * u + 1.70158f * u * u);
+            }
+            default -> { }
+        }
+        ctx.getMatrices().translate(width / 2f + dx, height / 2f + dy, 0);
+        ctx.getMatrices().scale(k * zoom, k * zoom, 1);
         ctx.getMatrices().translate(-width / 2f, -height / 2f, 0);
         int x = left(), y = top();
         int accent = guiAccent();
@@ -323,6 +345,12 @@ public class ConfigScreen extends Screen {
             return true;
         }
         if (button != 0) return super.mouseClicked(mx, my, button);
+        if (inside(mx, my, InfoHud.itemX, InfoHud.itemY, InfoHud.itemW, InfoHud.itemH)) {
+            draggingItems = true;
+            grabX = mx - InfoHud.itemX;
+            grabY = my - InfoHud.itemY;
+            return true;
+        }
         if (inside(mx, my, InfoHud.boxX, InfoHud.boxY, InfoHud.boxW, InfoHud.boxH)) {
             draggingInfo = true;
             grabX = mx - InfoHud.boxX;
@@ -379,6 +407,12 @@ public class ConfigScreen extends Screen {
             slide(unscaleX(mx));
             return true;
         }
+        if (draggingItems) {
+            Config c = BonusHud.config;
+            c.itemsX = Math.max(0, Math.min(1, (mx - grabX) / Math.max(1, width - InfoHud.itemW)));
+            c.itemsY = Math.max(0, Math.min(1, (my - grabY) / Math.max(1, height - InfoHud.itemH)));
+            return true;
+        }
         if (draggingInfo) {
             Config c = BonusHud.config;
             c.infoX = Math.max(0, Math.min(1, (mx - grabX) / Math.max(1, width - InfoHud.boxW)));
@@ -399,6 +433,7 @@ public class ConfigScreen extends Screen {
         dragged = null;
         draggingHud = false;
         draggingInfo = false;
+        draggingItems = false;
         return super.mouseReleased(mx, my, button);
     }
 
