@@ -5,9 +5,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Uloz pliki
         shell: bash
         run: |
+          for f in *.java *.json *.ttf; do
+            [ -f "$f" ] || continue
+            base=$(echo "$f" | sed -E 's/(_[0-9]+| ?\([0-9]+\))(\.[a-z]+)$/\2/')
+            [ "$f" = "$base" ] && continue
+            new=$(git log -1 --format=%ct -- "$f")
+            old=$(git log -1 --format=%ct -- "$base")
+            if [ "$new" -ge "${old:-0}" ]; then mv -f "$f" "$base"; else rm "$f"; fi
+          done
           J=src/main/java/pl/bonushud
           R=src/main/resources
           A=$R/assets/bonushud
