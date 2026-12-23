@@ -23,6 +23,7 @@ import java.util.List;
 public class BonusHud implements ClientModInitializer {
     private static final double RANGE = 48;
     public static Config config;
+    public static KeyBinding antiKey;
 
     @Override
     public void onInitializeClient() {
@@ -30,7 +31,12 @@ public class BonusHud implements ClientModInitializer {
         KeyBinding open = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.bonushud.config", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "category.bonushud"));
 
+        antiKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.bonushud.anticube", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "category.bonushud"));
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (antiKey.wasPressed()) AntiCube.start();
+            AntiCube.tick(client);
             while (open.wasPressed()) client.setScreen(new ConfigScreen());
         });
         HudRenderCallback.EVENT.register((context, tickCounter) -> renderHud(context));

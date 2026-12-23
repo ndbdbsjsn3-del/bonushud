@@ -40,6 +40,6 @@ public final class BonusParser {
 
     private static boolean isBonus(String n) {
         String k = n.replace(" ", "");
-        return k.contains("bonus") && k.contains("obra");
+        return k.contains("obra") && (k.contains("bonus") || k.contains("dodatkow"));
     }
 }

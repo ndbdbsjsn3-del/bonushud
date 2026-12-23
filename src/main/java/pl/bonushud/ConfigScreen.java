@@ -2,8 +2,14 @@ package pl.bonushud;
 
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,12 +21,15 @@ import java.util.function.IntConsumer;
 /** Menu w stylu klienta: zakładki, suwaki, przełączniki, przeciąganie HUD-a. */
 public class ConfigScreen extends Screen {
     private static final int W = 320, H = 196, SIDE = 80, ROW = 18;
-    private static final String[] TABS = {"Wygląd", "Kolory", "Menu", "Inne"};
+    private static final String[] TABS = {"Wygląd", "Kolory", "Menu", "Inne", "Antykostka"};
     private static final int[] PRESETS = {0xFF5555, 0xFF9F1C, 0xFFE34D, 0x4DFF88, 0x4DD8FF, 0x6C7BFF, 0xC56CFF, 0xFF6CC4};
     private static final int[] BACKGROUNDS = {0x101117, 0x000000, 0x0D1B2A, 0x1B0F2E, 0x2A0E14, 0x0F241A, 0x2B2B2B, 0x2A1B0A};
     private static int tab;
 
     private interface Row {}
+    private record Button(String name, Runnable click) implements Row {}
+    private record Hotbar() implements Row {}
+    private boolean waitingForKey;
     private record Slider(String name, double min, double max, DoubleSupplier get, DoubleConsumer set) implements Row {}
     private record Toggle(String name, BooleanSupplier get, Runnable flip) implements Row {}
     private record Palette(int[] colors, IntConsumer pick) implements Row {}
@@ -31,7 +40,7 @@ public class ConfigScreen extends Screen {
     private double grabX, grabY;
 
     public ConfigScreen() {
-        super(Text.literal("Bonus HUD"));
+        super(Text.literal("ByBubson"));
     }
 
     private List<Row> rows() {
@@ -78,9 +87,16 @@ public class ConfigScreen extends Screen {
             r.add(new Slider("Tło R", 0, 90, () -> c.guiBgR, v -> c.guiBgR = (int) v));
             r.add(new Slider("Tło G", 0, 90, () -> c.guiBgG, v -> c.guiBgG = (int) v));
             r.add(new Slider("Tło B", 0, 90, () -> c.guiBgB, v -> c.guiBgB = (int) v));
-        } else {
+        } else if (tab == 3) {
             r.add(new Toggle("Pokazuj mój miecz", () -> c.showOwn, () -> c.showOwn = !c.showOwn));
             r.add(new Toggle("Czcionka Minecraft", () -> c.mcFont, () -> c.mcFont = !c.mcFont));
+        } else {
+            r.add(new Button("Zapisz obecny układ", () -> AntiCube.save(client)));
+            r.add(new Hotbar());
+            String key = waitingForKey ? "wciśnij klawisz..."
+                    : BonusHud.antiKey.isUnbound() ? "brak" : BonusHud.antiKey.getBoundKeyLocalizedText().getString();
+            r.add(new Button("Klawisz: " + key, () -> waitingForKey = true));
+            r.add(new Button("Wyczyść układ", () -> c.hotbar = new String[9]));
         }
         return r;
     }
@@ -111,7 +127,7 @@ public class ConfigScreen extends Screen {
         }
         Hud.rounded(ctx, x, y, W, H, 8, shade(0, 0xF2));
         Hud.rounded(ctx, x + 4, y + 4, SIDE - 4, H - 8, 6, shade(8, 0xFF));
-        label(ctx, "BONUS HUD", x + 12, y + 12, accent);
+        label(ctx, "ByBubson", x + 12, y + 12, accent);
 
         for (int i = 0; i < TABS.length; i++) {
             int ty = y + 34 + i * 22;
@@ -142,6 +158,12 @@ public class ConfigScreen extends Screen {
                 int sx = rx + rw - 26;
                 Hud.rounded(ctx, sx, ry + 2, 24, 12, 6, on ? accent : shade(28, 0xFF));
                 Hud.rounded(ctx, sx + (on ? 14 : 2), ry + 4, 8, 8, 4, 0xFFFFFFFF);
+            } else if (row instanceof Button b) {
+                boolean hover = inside(mouseX, mouseY, rx, ry, rw, ROW);
+                Hud.rounded(ctx, rx, ry + 1, rw, 15, 5, shade(hover ? 40 : 22, 0xFF));
+                label(ctx, b.name(), rx + 8, ry + 4, 0xFFFFFFFF);
+            } else if (row instanceof Hotbar) {
+                drawHotbar(ctx, rx, ry);
             } else if (row instanceof Palette p) {
                 for (int i = 0; i < p.colors().length; i++) {
                     Hud.rounded(ctx, rx + i * 20 - 1, ry + 1, 16, 14, 5, 0x60FFFFFF);
@@ -154,6 +176,33 @@ public class ConfigScreen extends Screen {
         Hud.draw(ctx, "Gracz", "51%", client.player);
         String hint = "Przeciągnij HUD myszką";
         label(ctx, hint, (width - textRenderer.getWidth(Hud.text(hint))) / 2, height - 14, 0xFF8A8F9C);
+    }
+
+    private void drawHotbar(DrawContext ctx, int x, int y) {
+        for (int i = 0; i < 9; i++) {
+            Hud.rounded(ctx, x + i * 20, y, 18, 18, 4, shade(28, 0xFF));
+            String saved = BonusHud.config.hotbar[i];
+            if (saved == null || saved.isEmpty()) continue;
+            Identifier item = Identifier.tryParse(saved.substring(0, saved.indexOf('|')));
+            if (item != null) ctx.drawItem(new ItemStack(Registries.ITEM.get(item)), x + i * 20 + 1, y + 1);
+        }
+    }
+
+    private void bind(InputUtil.Key key) {
+        BonusHud.antiKey.setBoundKey(key);
+        KeyBinding.updateKeysByCode();
+        client.options.write();
+        waitingForKey = false;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (waitingForKey) {
+            // ESC usuwa przypisanie
+            bind(keyCode == GLFW.GLFW_KEY_ESCAPE ? InputUtil.UNKNOWN_KEY : InputUtil.fromKeyCode(keyCode, scanCode));
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     private static int guiAccent() {
@@ -180,6 +229,10 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (waitingForKey) {
+            bind(InputUtil.Type.MOUSE.createFromCode(button));
+            return true;
+        }
         if (button != 0) return super.mouseClicked(mx, my, button);
         if (inside(mx, my, Hud.boxX, Hud.boxY, Hud.boxW, Hud.boxH)) {
             draggingHud = true;
@@ -202,6 +255,8 @@ public class ConfigScreen extends Screen {
                     slide(mx);
                 } else if (row instanceof Toggle t) {
                     t.flip().run();
+                } else if (row instanceof Button b) {
+                    b.click().run();
                 } else if (row instanceof Palette p) {
                     int i = (int) (mx - rx) / 20;
                     if (i < p.colors().length) p.pick().accept(p.colors()[i]);

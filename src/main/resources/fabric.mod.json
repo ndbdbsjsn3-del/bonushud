@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "bonushud",
   "version": "1.0.0",
-  "name": "Bonus HUD",
+  "name": "ByBubson",
   "description": "Pokazuje procent bonusowych obrazen z opisu miecza.",
   "environment": "client",
   "entrypoints": { "client": ["pl.bonushud.BonusHud"] },

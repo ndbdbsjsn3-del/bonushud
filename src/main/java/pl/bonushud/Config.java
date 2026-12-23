@@ -20,6 +20,7 @@ public class Config {
     public int guiR = 108, guiG = 123, guiB = 255;
     public int guiBgR = 16, guiBgG = 17, guiBgB = 23;
     public boolean guiRainbow = false;
+    public String[] hotbar = new String[9];
     public boolean showOwn = true;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
