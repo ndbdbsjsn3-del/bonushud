@@ -22,7 +22,7 @@ import java.util.function.IntConsumer;
 /** Menu w stylu klienta: zakładki, suwaki, przełączniki, przeciąganie HUD-a. */
 public class ConfigScreen extends Screen {
     private static final int W = 350, H = 214, SIDE = 100, ROW = 18;
-    private static final String[] TABS = {"Procenty", "Menu", "Antykostka", "NameProtect", "Eventówki", "HUD"};
+    private static final String[] TABS = {"Procenty", "Menu", "Antykostka", "NameProtect", "Eventówki", "HUD", "TPA"};
     private static final int[] PRESETS = {0xFF5555, 0xFF9F1C, 0xFFE34D, 0x4DFF88, 0x4DD8FF, 0x6C7BFF, 0xC56CFF, 0xFF6CC4};
     private static final int[] BACKGROUNDS = {0x101117, 0x000000, 0x0D1B2A, 0x1B0F2E, 0x2A0E14, 0x0F241A, 0x2B2B2B, 0x2A1B0A};
     private static final String[] ANIMS = {"Z dołu", "Z góry", "Z lewej", "Powiększenie", "Odbicie", "Brak"};
@@ -115,7 +115,7 @@ public class ConfigScreen extends Screen {
         } else if (tab == 4) {
             r.add(new Toggle("Włączone", () -> c.showEvents, () -> c.showEvents = !c.showEvents));
             r.add(new Slider("Rozmiar %", 50, 300, () -> c.eventScale, v -> c.eventScale = (int) v));
-        } else {
+        } else if (tab == 5) {
             r.add(new Toggle("Zbroja i dura", () -> c.infoArmor, () -> c.infoArmor = !c.infoArmor));
             r.add(new Toggle("Miecz i dura", () -> c.infoSword, () -> c.infoSword = !c.infoSword));
             r.add(new Toggle("Koordynaty", () -> c.infoCoords, () -> c.infoCoords = !c.infoCoords));
@@ -127,6 +127,14 @@ public class ConfigScreen extends Screen {
             r.add(new Toggle("Itemy pionowo", () -> c.itemsVertical, () -> c.itemsVertical = !c.itemsVertical));
             r.add(new Slider("Tekst %", 50, 250, () -> c.infoScale, v -> c.infoScale = (int) v));
             r.add(new Slider("Itemy %", 50, 250, () -> c.itemsScale, v -> c.itemsScale = (int) v));
+        } else {
+            r.add(new Toggle("Włączone", () -> c.tpaEnabled, () -> c.tpaEnabled = !c.tpaEnabled));
+            r.add(new Toggle("Napis na ekranie", () -> c.tpaText, () -> c.tpaText = !c.tpaText));
+            r.add(new Button("Dźwięk: " + TpaAlert.SOUNDS[Math.floorMod(c.tpaSound, TpaAlert.SOUNDS.length)], () -> {
+                c.tpaSound = Math.floorMod(c.tpaSound + 1, TpaAlert.SOUNDS.length);
+                TpaAlert.alert();
+            }));
+            r.add(new Button("Przetestuj", TpaAlert::alert));
         }
         return r;
     }

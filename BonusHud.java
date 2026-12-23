@@ -28,6 +28,7 @@ public class BonusHud implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         config = Config.load();
+        TpaAlert.register();
         KeyBinding open = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.bonushud.config", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "category.bonushud"));
 
